@@ -11,99 +11,112 @@
 <body>
 <div id="app" v-cloak>
     <header class="topbar"><div class="frame bar-inner"><!-- nav --></div></header>
-    <div class="frame quests">
-        <h1>城市任务查询</h1>
-        <div no-body class="card">
-            <header header-tag="header" class="card-header" role="tab">筛选</header>
-            <div class="collapse show">
-                <div class="card-body">
-                    <div class="row">
-                        <div class="mb-3 col-12 col-sm-6 col-md-6 col-lg-6 col-xl-3">
-                            <div class="input-group input-group-sm">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text">阶段</span>
-                                </div>
-                                <input @focus="$event.target.select()" type="text" class="form-control" v-model.number="filter.stepStart" placeholder="阶段（数字）">
-                                <div class="input-group-prepend input-group-append">
-                                    <span class="input-group-text">到</span>
-                                </div>
-                                <input @focus="$event.target.select()" type="text" class="form-control" v-model.number="filter.stepStop" placeholder="阶段（数字）">
-                            </div>
-                        </div>
-
-                        <div class="mb-3 col-12 col-sm-6 col-md-6 col-lg-6 col-xl-3">
-                            <div class="input-group input-group-sm">
-                                <div class="input-group-prepend">
-                                    <label class="input-group-text">阶段名:</label>
-                                </div>
-                                <input @focus="$event.target.select()" type="text" class="form-control" v-model="filter.name" placeholder="阶段名">
-                            </div>
-                        </div>
-
-                        <div class="mb-3 col-12 col-sm-6 col-md-6 col-lg-6 col-xl-3">
-                            <div class="input-group input-group-sm">
-                                <div class="input-group-prepend">
-                                    <label class="input-group-text">建筑名:</label>
-                                </div>
-                                <input @focus="$event.target.select()" type="text" class="form-control" v-model="filter.building" placeholder="建筑名">
-                            </div>
-                        </div>
-
-                        <div class="mb-3 col-12 col-sm-6 col-md-6 col-lg-6 col-xl-3">
-                            <div class="input-group input-group-sm">
-                                <div class="input-group-prepend">
-                                    <label class="input-group-text">buff值:</label>
-                                </div>
-                                <select v-model="filter.buffComparison" class="custom-select">
-                                    <option value=">=">大于等于</option>
-                                    <option value="=">等于</option>
-                                    <option value="<=">小于等于</option>
-                                </select>
-                                <input @focus="$event.target.select()" type="text" class="form-control" v-model.number="filter.buffValue" placeholder="buff值">
-                            </div>
-                        </div>
-                    </div>
+    <main class="frame quests">
+        <div class="row-title quest-heading">
+            <h1>城市任务查询</h1>
+            <button class="link" @click="reset">重置筛选</button>
+        </div>
+        <form class="panel quest-filter" @submit.prevent="apply" @input="schedule" novalidate>
+            <div>
+                <label for="from">阶段范围</label>
+                <div class="form-row-line">
+                    <input id="from" type="number" inputmode="numeric" min="1" :max="LAST_STEP" placeholder="1"
+                           aria-label="起始阶段" v-model.number="draft.stepStart" @focus="$event.target.select()">
+                    <span class="subtle">至</span>
+                    <input type="number" inputmode="numeric" min="1" :max="LAST_STEP" :placeholder="LAST_STEP"
+                           aria-label="结束阶段" v-model.number="draft.stepStop" @focus="$event.target.select()">
                 </div>
             </div>
-        </div>
-        <div class="row mb-4">
-            <div class="col-12 col-sm-12 col-md-8 col-lg-6 col-xl-4 mt-4" v-for="(quest,step) in filterQuests">
-                <div class="card border-info">
-                    <div class="card-body">
-                        <h5 class="card-title">
-                            {{step}}.{{quest.name}}
-                            <br />
-                            <small>
-                                {{quest.desc}}
-                            </small>
-                        </h5>
-
-                        <div class="mb-2">
-                            <div>任务完成条件：</div>
-                            <div>{{quest.needMoney}}金币</div>
-                            <div v-if="quest.needContribution>0">{{quest.needContribution}}贡献</div>
-                        </div>
-                        <div class="mb-2">
-                            <div>任务完成奖励：</div>
-                            <div v-if="quest.chest2>0">多福红包x{{quest.chest2}}</div>
-                            <div v-if="quest.chest3>0">满福红包x{{quest.chest3}}</div>
-                            <div v-if="quest.awardPolicy>0">政策点x{{quest.awardPolicy}}</div>
-                            <div v-if="quest.awardContribution>0">贡献x{{quest.awardContribution}}</div>
-                        </div>
-                        <div>
-                            <div>可能的状态：</div>
-                            <div v-for="(buffs,index) in quest.buffs">
-                                {{index+1}}.<span v-for="buff in buffs" :class="{
-                                'badge-info':filter.building!=='' && buff.name.indexOf(filter.building)>=0,
-                                'badge-success':filter.buffValue>0 && (filter.buffComparison==='>=' && buff.buff>=filter.buffValue || filter.buffComparison==='=' && buff.buff===filter.buffValue || filter.buffComparison==='<=' && buff.buff<=filter.buffValue)
-                                }" class="mr-1">{{buff.name}}:{{buff.buff}}%</span>
-                            </div>
-                        </div>
-                    </div>
+            <div>
+                <label for="task-name">任务名称</label>
+                <input id="task-name" type="search" list="tasks" placeholder="如家电下乡" v-model="draft.name">
+                <datalist id="tasks"><option v-for="name in taskNames" :key="name" :value="name"></option></datalist>
+            </div>
+            <div>
+                <label for="building">建筑名称</label>
+                <input id="building" type="search" placeholder="如零件厂" v-model="draft.building">
+            </div>
+            <div>
+                <label for="bonus">加成比例 (%)</label>
+                <div class="form-row-line">
+                    <select aria-label="加成比较方式" v-model="draft.buffComparison" @change="apply">
+                        <option value=">=">大于等于</option>
+                        <option value="=">等于</option>
+                        <option value="<=">小于等于</option>
+                    </select>
+                    <input id="bonus" type="number" min="0" inputmode="decimal" placeholder="不限"
+                           v-model.number="draft.buffValue" @focus="$event.target.select()">
                 </div>
             </div>
+            <button class="sr-only" type="submit">应用筛选</button>
+            <div class="quest-cost" v-if="route" role="status">
+                <span v-if="route.next">下一个匹配任务
+                    <button type="button" class="link" @click="locate(route.next.step)">第 {{route.next.step}} 阶段 · {{route.next.name}}</button>
+                </span>
+                <span>完成第 {{route.start}}<template v-if="route.start !== route.end">–{{route.end}}</template> 阶段需
+                    <strong>{{route.coins}}</strong> 金币<span v-if="route.contribution">、<strong>{{route.contribution}}</strong> 贡献</span>
+                </span>
+            </div>
+        </form>
+        <p class="warn mt-3" v-if="storageError" role="status">浏览器存储不可用，本次查询仍可使用，离开后可能无法恢复。</p>
+        <div class="quest-toolbar" ref="toolbar" tabindex="-1">
+            <span role="status" class="subtle">共 <strong>{{results.length}}</strong> 项任务</span>
+            <form class="quest-jump" @submit.prevent="locate(destination)">
+                <input type="number" inputmode="numeric" min="1" :max="LAST_STEP" v-model.number="destination"
+                       aria-label="定位阶段" placeholder="阶段号" required @input="jumpError = ''" @focus="$event.target.select()">
+                <button class="quiet" type="submit">定位阶段</button>
+            </form>
+            <quest-pager v-if="pagination.count > 1" :page="pagination.current" :count="pagination.count"
+                         aria-label="顶部翻页" @turn="turn"></quest-pager>
         </div>
-    </div>
+        <p v-if="jumpError" role="alert" class="warn">{{jumpError}}</p>
+        <div class="panel quest-empty" v-if="!results.length" role="status">
+            {{error || "没有符合条件的任务，请调整筛选条件。"}}
+            <button class="link" @click="reset">查看全部任务</button>
+        </div>
+        <div class="quest-grid" v-else>
+            <quest-card v-for="quest in pagination.items" :key="quest.step" :quest="quest" :filter="filter"
+                        :class="{'quest-selected': step === quest.step}"></quest-card>
+        </div>
+        <quest-pager v-if="pagination.count > 1" :page="pagination.current" :count="pagination.count"
+                     aria-label="底部翻页" @turn="turn"></quest-pager>
+    </main>
 </div>
+
+<template id="quest-pager">
+    <nav class="quest-pager">
+        <button class="outline" :disabled="page === 1" @click="$emit('turn', page - 1)">上一页</button>
+        <select :value="page" aria-label="选择页码" @change="$emit('turn', Number($event.target.value))">
+            <option v-for="n in count" :key="n" :value="n">{{n}} / {{count}}</option>
+        </select>
+        <button class="outline" :disabled="page === count" @click="$emit('turn', page + 1)">下一页</button>
+    </nav>
+</template>
+
+<template id="quest-card">
+    <article class="panel quest-card" :id="'quest-' + quest.step" tabindex="-1">
+        <div class="row-title">
+            <h2><span>第 {{quest.step}} 阶段</span>{{quest.name}}</h2>
+            <button class="link" :aria-expanded="String(expanded)" @click="expanded = !expanded">{{expanded ? '收起' : '详情'}}</button>
+        </div>
+        <p class="quest-requirement"><strong>{{quest.needMoney}}</strong> 金币<span v-if="quest.needContribution"> · {{quest.needContribution}} 贡献</span></p>
+        <div class="quest-bonuses">
+            <div v-for="(group, i) in groups" :key="i">
+                <span v-for="(bonus, j) in group" :key="j" :class="{matched:highlight(bonus)}">{{bonus.name}} {{bonus.buff}}%</span>
+            </div>
+            <small v-if="!expanded && quest.buffs.length > 1">共 {{quest.buffs.length}} 组加成</small>
+        </div>
+        <div class="quest-details" v-if="expanded">
+            <p>{{quest.desc}}</p>
+            <strong>完成奖励</strong>
+            <div>
+                <span v-if="quest.chest2">多福红包 × {{quest.chest2}}</span>
+                <span v-if="quest.chest3">满福红包 × {{quest.chest3}}</span>
+                <span v-if="quest.awardPolicy">政策点 {{quest.awardPolicy}}</span>
+                <span v-if="quest.awardContribution">贡献 {{quest.awardContribution}}</span>
+            </div>
+        </div>
+    </article>
+</template>
 </body>
 </html>

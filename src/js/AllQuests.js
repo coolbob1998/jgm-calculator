@@ -1005,19 +1005,20 @@ let questsData = {
     1001:{name:"文化产业",desc:"集聚一批优秀文化人才，引进培育一批具有竞争力的文化企业和机构，促进文化产业发展。",needMoney:9.7658E+40,needContribution:220,chest2:4,chest3:2,awardPolicy:1400,awardContribution:1460}
 };
 
-Object.keys(questsData).forEach(key=>{
-    let index = Number(key);
-    let quest = questsData[key];
-    quest.needMoney = renderSize(quest.needMoney);
-    quests.forEach(q=>{
-        if (quest.name===q.name){
-            if (index<=3){
-                quest.buffs = [q.buffs.shift()];
-            }else {
-                quest.buffs = q.buffs;
-            }
-        }
-    });
-});
+// The first three introductory stages use a one-off bonus. Keep the shared
+// definitions intact for the calculator and later occurrences of each task.
+const bonuses = new Map(quests.map(q => [q.name, q.buffs]));
+for (const [key, quest] of Object.entries(questsData)) {
+    quest.step = Number(key);
+    quest.coins = quest.needMoney;
+    quest.needMoney = renderSize(quest.coins);
+    const groups = bonuses.get(quest.name);
+    if (quest.step <= 3) {
+        quest.buffs = groups.slice(0, 1);
+        bonuses.set(quest.name, groups.slice(1));
+    } else {
+        quest.buffs = groups;
+    }
+}
 
-export default questsData
+export default Object.freeze(questsData);
