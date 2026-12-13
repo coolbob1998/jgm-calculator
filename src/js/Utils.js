@@ -1,3 +1,6 @@
+export const MAX_LEVEL = 2000;
+export const MAX_STAR = 5;
+
 let unitArr = ["","K","M","B","T","aa","bb","cc","dd","ee","ff","gg","hh","ii","jj","kk","ll","mm","nn","oo","pp","qq","rr","ss","tt","uu","vv","ww","xx","yy","zz"];
 let lowUnitArr = [];
 unitArr.forEach(v=>{
@@ -94,21 +97,7 @@ function getFlagArrs(m, n) {
 }
 
 function getValidLevel(level) {
-    if (typeof level!=="number"){
-        if (isNaN(level)){
-            return 1;
-        }else {
-            level = Number(level);
-        }
-    }
-    level = Math.floor(level);
-    if (level<1){
-        return 1;
-    }
-    if (level>2000){
-        return 2000;
-    }
-    return level;
+    return Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level)) || 1));
 }
 
 export {

@@ -1,3 +1,4 @@
+import {MAX_LEVEL} from "./Utils";
 import {BuildingRarity} from "./Building";
 
 let levelData = {
@@ -2005,7 +2006,7 @@ let levelData = {
 
 Object.keys(levelData).forEach(level=>{
     level = Number(level);
-    if (level<2000){
+    if (level<MAX_LEVEL){
         let data = levelData[level];
         let addMoney = getIncome(level+1) - data.income;
         data.addMoney = addMoney;

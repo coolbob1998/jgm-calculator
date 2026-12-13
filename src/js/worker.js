@@ -1,45 +1,12 @@
 import {Buff, BuffRange, Buffs, BuffSource} from "./Buff";
-import Chalet from "./Builds/Residence/Chalet";
-import SteelStructureHouse from "./Builds/Residence/SteelStructureHouse";
-import Bungalow from "./Builds/Residence/Bungalow";
-import SmallApartment from "./Builds/Residence/SmallApartment";
-import Residential from "./Builds/Residence/Residential";
-import TalentApartment from "./Builds/Residence/TalentApartment";
-import GardenHouse from "./Builds/Residence/GardenHouse";
-import ChineseSmallBuilding from "./Builds/Residence/ChineseSmallBuilding";
-import SkyVilla from "./Builds/Residence/SkyVilla";
-import RevivalMansion from "./Builds/Residence/RevivalMansion";
-import ConvenienceStore from "./Builds/Business/ConvenienceStore";
-import School from "./Builds/Business/School";
-import ClothingStore from "./Builds/Business/ClothingStore";
-import HardwareStore from "./Builds/Business/HardwareStore";
-import VegetableMarket from "./Builds/Business/VegetableMarket";
-import BookCity from "./Builds/Business/BookCity";
-import BusinessCenter from "./Builds/Business/BusinessCenter";
-import GasStation from "./Builds/Business/GasStation";
-import FolkFood from "./Builds/Business/FolkFood";
-import MediaVoice from "./Builds/Business/MediaVoice";
-import WoodFactory from "./Builds/Industrial/WoodFactory";
-import PaperMill from "./Builds/Industrial/PaperMill";
-import WaterPlant from "./Builds/Industrial/WaterPlant";
-import PowerPlant from "./Builds/Industrial/PowerPlant";
-import FoodFactory from "./Builds/Industrial/FoodFactory";
-import SteelPlant from "./Builds/Industrial/SteelPlant";
-import TextileMill from "./Builds/Industrial/TextileMill";
-import PartsFactory from "./Builds/Industrial/PartsFactory";
-import TencentMachinery from "./Builds/Industrial/TencentMachinery";
-import PeoplesOil from "./Builds/Industrial/PeoplesOil";
-import DreamApartment from "./Builds/Residence/DreamApartment";
-import DreamExpress from "./Builds/Business/DreamExpress";
-import SwimmingPool from "./Builds/Business/SwimmingPool";
-import PowerfulCountryCoalIndustry from "./Builds/Industrial/PowerfulCountryCoalIndustry";
-import {BuildingRarity} from "./Building";
+import {createBuildings} from "./Buildings";
+import {rankPrograms} from "./Ranking";
 import {getData} from "./Level";
-import {getFlagArrs, getValidLevel, renderSize, toNumber} from "./Utils";
-import {getPolicy} from "./Policy";
+import {MAX_LEVEL, getFlagArrs, getValidLevel, renderSize, toNumber} from "./Utils";
+import {MAX_POLICY_LEVEL, getPolicy} from "./Policy";
 
 //接收消息
-onmessage = function (e) {
+self.onmessage = function (e) {
     let data = e.data;
     let result;
     //根据模式处理对应的值
@@ -50,7 +17,7 @@ onmessage = function (e) {
             data.config.upgradeRecommend.value = 100;
         }
         data.config.upgradeRecommend.value = Math.max(1,data.config.upgradeRecommend.value);
-        data.config.upgradeRecommend.value = Math.min(9*2000,data.config.upgradeRecommend.value);
+        data.config.upgradeRecommend.value = Math.min(9*MAX_LEVEL,data.config.upgradeRecommend.value);
     }else {
         data.config.upgradeRecommend.value = toNumber(data.config.upgradeRecommend.value);
     }
@@ -63,44 +30,8 @@ onmessage = function (e) {
     postMessage("done");
 };
 
-let buildings = [
-    new Chalet(),
-    new SteelStructureHouse(),
-    new Bungalow(),
-    new SmallApartment(),
-    new Residential(),
-    new TalentApartment(),
-    new GardenHouse(),
-    new ChineseSmallBuilding(),
-    new SkyVilla(),
-    new RevivalMansion(),
-    new DreamApartment(),
-    new ConvenienceStore(),
-    new School(),
-    new ClothingStore(),
-    new HardwareStore(),
-    new VegetableMarket(),
-    new BookCity(),
-    new BusinessCenter(),
-    new GasStation(),
-    new DreamExpress(),
-    new FolkFood(),
-    new MediaVoice(),
-    new SwimmingPool(),
-    new WoodFactory(),
-    new PaperMill(),
-    new WaterPlant(),
-    new PowerPlant(),
-    new FoodFactory(),
-    new SteelPlant(),
-    new TextileMill(),
-    new PartsFactory(),
-    new TencentMachinery(),
-    new PeoplesOil(),
-    new PowerfulCountryCoalIndustry()
-];
-
 function initBuildings(list,config) {
+    const buildings = createBuildings().flatMap(g => g.list);
     let availableBuildings = [];
     let currentBuildings = [];
     list.forEach((l,i)=>{
@@ -192,7 +123,7 @@ function getGlobalBuff(policy, buff, config) {
     //添加政策buff
     for (let i=1;i<=policy.step;i++){
         getPolicy(i).policys.forEach((p)=>{
-            let level = 5;
+            let level = MAX_POLICY_LEVEL;
             if (i===policy.step){
                 policy.levels.forEach((l)=>{
                     if (p.title===l.title){
@@ -220,164 +151,71 @@ function calculation(list,policy,buff,config) {
     //获取所有可能的组合
     let programs = getPrograms(list);
 
-    let tempResult = {
-        current:{
-            title:["当前摆放"],
-            addition:{}
-        },
-        useMoneyLeast:{
-            title:["需要金币最少"],
-            useMoney : -1,
-            bestTps : 0,
-            addition:{}
-        },
-        onlineMoney:{
-            title:["在线金币优先策略"],
-            money:0,
-            addition:{}
-        },
-        supplyMoney:{
-            title:["供货优先、金币次之策略"],
-            supply:0,
-            money:0,
-            addition:{}
-        },
-        supplyRarity:{
-            title:["供货优先、橙卡次之、紫卡再次之策略"],
-            supply:0,
-            legendary:0,
-            rare:0,
-            money:0,
-            addition:{}
-        },
-        supplyLegendaryMoney:{
-            title:["供货优先、橙卡次之、金币再次之策略"],
-            supply:0,
-            legendary:0,
-            money:0,
-            addition:{}
-        },
-        offlineMoney:{
-            title:["离线金币优先策略"],
-            money:0,
-            addition:{}
-        }
+    const tempResult = {
+        current: {title: ["当前摆放"]},
+        useMoneyLeast: {title: ["需要金币最少"]},
+        onlineMoney: {title: ["在线金币优先策略"]},
+        supplyMoney: {title: ["供货优先、金币次之策略"]},
+        supplyRarity: {title: ["供货优先、橙卡次之、紫卡再次之策略"]},
+        supplyLegendaryMoney: {title: ["供货优先、橙卡次之、金币再次之策略"]},
+        offlineMoney: {title: ["离线金币优先策略"]}
     };
-
-    //全局的buff
-    let globalBuffs = getGlobalBuff(policy,buff,config);
-
-    if (currentBuilding.length>0){
-        tempResult.current.addition = calculationAddition(globalBuffs,currentBuilding).addition;
-        if (config.upgradeRecommend.mode===4){
-            upgradeWithMode(tempResult.current.addition,config.upgradeRecommend.mode,config.upgradeRecommend.value);
-        }
+    const globalBuffs = getGlobalBuff(policy, buff, config);
+    const {mode, value} = config.upgradeRecommend;
+    if (currentBuilding.length) {
+        tempResult.current.addition = calculationAddition(globalBuffs, currentBuilding);
+        if (mode === 4) upgradeWithMode(tempResult.current.addition, mode, value);
+    }
+    const start = Date.now();
+    let last = start;
+    function report(fraction) {
+        const now = Date.now();
+        if (now - last < 250 && fraction < 1) return;
+        last = now;
+        const elapsed = (now - start) / 1000;
+        postMessage({mode: "progress", progress: {
+            progress: Number((fraction * 100).toFixed(1)),
+            useTime: formatSeconds(elapsed),
+            needTime: formatSeconds(elapsed * (1 / fraction - 1))
+        }});
     }
 
-    let progress = {
-        full:programs[0].length * programs[1].length * programs[2].length,
-        current:0,
-        lastTime:(new Date()).getTime(),
-        startTime:(new Date()).getTime(),
-        count:0
-    };
-    programs[0].forEach(function (val1) {
-        programs[1].forEach(function (val2) {
-            programs[2].forEach(function (val3) {
-                //进度
-                progress.count += 1;
-                let tempProgress = progress.count/progress.full*100;
-                let nowTime = (new Date()).getTime();
-                let sub = nowTime - progress.lastTime;
-                let currentProgress = Number(tempProgress.toFixed(2));
-                if (currentProgress>progress.current && sub>=500 || sub>=1000){
-                    progress.current = currentProgress;
-                    progress.lastTime = nowTime;
-                    let useTime = (nowTime - progress.startTime) / 1000;
-                    let needTime = useTime / tempProgress * 100 - useTime;
-                    needTime = formatSeconds(needTime);
-                    useTime = formatSeconds(useTime);
-                    if (needTime===0){
-                        needTime = "-";
-                    }
-                    postMessage({
-                        mode:"progress",
-                        progress:{
-                            progress:progress.current,
-                            useTime:useTime,
-                            needTime:needTime
-                        }
-                    });
+    if (mode === 4 && list.some(group => group.list.some(item => item.level < MAX_LEVEL))) {
+        // Target-cost optimization can change after each upgrade. It still
+        // needs the original per-lineup simulation, unlike income ranking.
+        let best;
+        const [homes, shops, factories] = programs;
+        homes.forEach((h, i) => shops.forEach((s, j) => {
+            for (const f of factories) {
+                const addition = calculationAddition(globalBuffs, [...f, ...s, ...h]);
+                upgradeWithMode(addition, mode, value);
+                if (!best || addition.useMoney < best.useMoney ||
+                    (addition.useMoney === best.useMoney && addition.toTps > best.toTps)) {
+                    best = addition;
                 }
-
-                //计算组合的收益等数据
-                let calc = calculationAddition(globalBuffs,[...val3,...val2,...val1]);
-                let legendary = calc.legendary;
-                let rare = calc.rare;
-
-                //按升级推荐方案判断当前方案是否最优组合，如果是则先记录下来，用做后续比对
-                if (config.upgradeRecommend.mode===4){
-                    //如果是方案4，还要进行模拟升级
-                    upgradeWithMode(calc.addition,config.upgradeRecommend.mode,config.upgradeRecommend.value);
-                    if (
-                        (tempResult.useMoneyLeast.useMoney===calc.addition.useMoney && tempResult.useMoneyLeast.bestTps<calc.addition.toTps)
-                        || (tempResult.useMoneyLeast.useMoney===-1 || calc.addition.useMoney<tempResult.useMoneyLeast.useMoney)){
-                        tempResult.useMoneyLeast.useMoney = calc.addition.useMoney;
-                        tempResult.useMoneyLeast.bestTps = calc.addition.toTps;
-                        tempResult.useMoneyLeast.addition = calc.addition;
-                    }
-                }else {
-                    let supply = calc.addition.supply;
-                    if (config.supplyStep50){
-                        supply = Math.floor(supply/50);
-                    }
-                    if (calc.addition.online>tempResult.onlineMoney.money){
-                        tempResult.onlineMoney.money = calc.addition.online;
-                        tempResult.onlineMoney.addition = calc.addition;
-                    }
-                    if (calc.addition.offline>tempResult.offlineMoney.money){
-                        tempResult.offlineMoney.money = calc.addition.offline;
-                        tempResult.offlineMoney.addition = calc.addition;
-                    }
-                    if (supply===tempResult.supplyMoney.supply && calc.addition.online>tempResult.supplyMoney.money || supply>tempResult.supplyMoney.supply){
-                        tempResult.supplyMoney.money = calc.addition.online;
-                        tempResult.supplyMoney.supply = supply;
-                        tempResult.supplyMoney.addition = calc.addition;
-                    }
-                    if (supply===tempResult.supplyRarity.supply
-                        && (legendary===tempResult.supplyRarity.legendary
-                            && ((rare===tempResult.supplyRarity.rare
-                                && calc.addition.online>tempResult.supplyRarity.money)
-                                || rare>tempResult.supplyRarity.rare)
-                            || legendary>tempResult.supplyRarity.legendary)
-                        || supply>tempResult.supplyRarity.supply){
-                        tempResult.supplyRarity.supply = supply;
-                        tempResult.supplyRarity.legendary = legendary;
-                        tempResult.supplyRarity.rare = rare;
-                        tempResult.supplyRarity.addition = calc.addition;
-                        tempResult.supplyRarity.money = calc.addition.online;
-                    }
-                    if (supply===tempResult.supplyLegendaryMoney.supply
-                        && (legendary===tempResult.supplyLegendaryMoney.legendary
-                            && calc.addition.online>tempResult.supplyLegendaryMoney.money
-                            || legendary>tempResult.supplyLegendaryMoney.legendary)
-                        || supply>tempResult.supplyLegendaryMoney.supply){
-                        tempResult.supplyLegendaryMoney.supply = supply;
-                        tempResult.supplyLegendaryMoney.legendary = legendary;
-                        tempResult.supplyLegendaryMoney.money = calc.addition.online;
-                        tempResult.supplyLegendaryMoney.addition = calc.addition;
-                    }
-                }
-            });
-        });
-    });
+            }
+            report((i * shops.length + j + 1) / (homes.length * shops.length));
+        }));
+        tempResult.useMoneyLeast.addition = best;
+    } else {
+        const winners = rankPrograms(programs, globalBuffs, config.supplyStep50, report);
+        if (mode === 4) {
+            tempResult.useMoneyLeast.addition = calculationAddition(globalBuffs, winners.onlineMoney);
+        } else {
+            const evaluated = new Map();
+            for (const [key, members] of Object.entries(winners)) {
+                if (!evaluated.has(members)) evaluated.set(members, calculationAddition(globalBuffs, members));
+                tempResult[key].addition = evaluated.get(members);
+            }
+        }
+    }
 
     //对结果去重、去除无关元素
     let result = [];
     Object.keys(tempResult).forEach((key)=>{
         //遍历返回结果集
         let r = tempResult[key];
-        if (Object.keys(r.addition).length===0){
+        if (!r.addition){
             return;
         }
         let arr1 = [];
@@ -412,6 +250,7 @@ function calculation(list,policy,buff,config) {
             building.online = renderSize(building.online);
             building.offline = renderSize(building.offline);
             building.toOnline = renderSize(building.toOnline);
+            building.level = building.building.level;
             if (building.toLevel===building.building.level){
                 building.toLevel = "-";
             }else {
@@ -455,18 +294,7 @@ function calculationAddition(globalBuffs, temp) {
     buffs.Photo = globalBuffs.Photo;
     buffs.Quest = globalBuffs.Quest;
 
-    let legendary = 0;
-    let rare = 0;
-
-    //计算组合内各品质建筑的数量，并添加建筑间的buff
-    temp.forEach(function (t) {
-        if (t.rarity===BuildingRarity.Legendary){
-            legendary += 1;
-        }else if (t.rarity===BuildingRarity.Rare){
-            rare += 1;
-        }
-        buffs.addBuilding(t);
-    });
+    temp.forEach(t => buffs.addBuilding(t));
 
     //计算组合收益
     temp.forEach(function (t) {
@@ -491,11 +319,7 @@ function calculationAddition(globalBuffs, temp) {
     addition.supply = Math.round(buffs.supplyBuff*100);
     addition.toTps = addition.online;
 
-    return {
-        addition:addition,
-        legendary:legendary,
-        rare:rare
-    };
+    return addition;
 }
 
 function addRoute(addition, u) {
@@ -579,7 +403,7 @@ function upgrade(buildings) {
     let levelData;
     //先找出升级效益最高的建筑（升级效益=升级到下一级增加的tps收益/需要的金钱，可以先计算固定数值的效益，然后乘以当前组合中当前建筑的收益倍数，即为实际效益）
     buildings.forEach(b=>{
-        if (b.toLevel>=2000){
+        if (b.toLevel>=MAX_LEVEL){
             return;
         }
         let ld = getData(b.toLevel,b.building.rarity);

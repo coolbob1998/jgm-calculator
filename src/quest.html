@@ -4,32 +4,15 @@
     <meta charset="UTF-8">
     <title>家国梦任务查询</title>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no">
-    <link href="https://cdn.staticfile.org/twitter-bootstrap/4.3.1/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.staticfile.org/font-awesome/5.11.2/css/all.min.css" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="static/index.css">
+    <script defer src="static/quest.js"></script>
 </head>
 <body>
-<div id="app">
-    <nav class="navbar navbar-dark bg-info navbar-expand-md">
-        <div class="container">
-            <span class="navbar-brand mb-0 h1">家国梦工具集</span>
-
-            <b-navbar-toggle target="nav-collapse"></b-navbar-toggle>
-
-            <b-collapse id="nav-collapse" is-nav>
-                <div class="navbar-nav">
-                    <a class="nav-item nav-link active" href="quest.html">任务查询</a>
-                    <a class="nav-item nav-link" href="index.html">计算器</a>
-                </div>
-                <div class="navbar-nav ml-auto">
-                    <a class="nav-item nav-link" href="https://bbs.nga.cn/read.php?tid=19020786&_ff=678" target="_blank">NGA</a>
-                    <a class="nav-item nav-link" href="https://github.com/lintx/jgm-calculator" target="_blank">Github</a>
-                </div>
-            </b-collapse>
-        </div>
-    </nav>
-    <div class="container">
-        <h1 class="bd-title" id="content">家国梦任务查询 <small>v{{version}}</small></h1>
+<div id="app" v-cloak>
+    <header class="topbar"><div class="frame bar-inner"><!-- nav --></div></header>
+    <div class="frame quests">
+        <h1>城市任务查询</h1>
         <div no-body class="card">
             <header header-tag="header" class="card-header" role="tab">筛选</header>
             <div class="collapse show">
@@ -122,6 +105,5 @@
         </div>
     </div>
 </div>
-<script src="https://cdn.staticfile.org/twitter-bootstrap/4.3.1/js/bootstrap.min.js" type="javascript"></script>
 </body>
 </html>

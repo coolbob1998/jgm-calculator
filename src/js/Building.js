@@ -1,14 +1,14 @@
 import {BuffRange, BuffSource} from "./Buff";
 import {getIncome} from "./Level";
-import {renderSize} from "./Utils";
+import {getValidLevel, MAX_LEVEL, MAX_STAR, renderSize} from "./Utils";
 
 
 class Building{
     constructor(name,rarity,type,baseMoney){
         this.use = false;
         this.disabled = false;
-        this.level = 1;
-        this.star = 0;
+        this.level = MAX_LEVEL;
+        this.star = MAX_STAR;
         this.buffs = [];  //建筑加成
         this.BuildingName = name;
         this.rarity = rarity;
@@ -27,16 +27,16 @@ class Building{
         this.buffs.forEach((buff)=>{
             tooltip.push(buff.target + "的收入增加 " + Math.round(this.getBuffValue(buff) * 100) + "%");
         });
-        tooltip.push("基础收益：" + this.baseMoney + "*" + this.multiple + "*" + renderSize(getIncome(this.level)) + "=" + renderSize(this.money));
+        tooltip.push("基础收益：" + this.baseMoney + "*" + this.multiple + "*" + renderSize(getIncome(getValidLevel(this.level))) + "=" + renderSize(this.money));
         return tooltip.join("<br />");
     }
 
     get money(){
-        return this.baseMoney * this.multiple * getIncome(this.level); //这里需要按等级计算，这是基础金钱收益
+        return this.baseMoney * this.multiple * getIncome(getValidLevel(this.level)); //这里需要按等级计算，这是基础金钱收益
     }
 
     sumMoney(multiple){
-        let income = getIncome(this.level);
+        let income = getIncome(getValidLevel(this.level));
         let money = {};
         money[BuffRange.Online] = multiple[BuffRange.Online] * income;
         money[BuffRange.Offline] = multiple[BuffRange.Offline] * income;

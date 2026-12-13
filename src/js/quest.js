@@ -1,17 +1,9 @@
 import Vue from "vue";
 import questsData from "./AllQuests";
-import BootstrapVue from "bootstrap-vue";
-import PortalVue from "portal-vue";
 
-let version = "0.2";
-
-Vue.use(BootstrapVue);
-Vue.use(PortalVue);
-
-let app = new Vue({
+new Vue({
     el:"#app",
     data:{
-        version:version,
         quests:questsData,
         filter:{
             stepStart:1,

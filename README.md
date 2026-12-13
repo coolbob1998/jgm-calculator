@@ -1,29 +1,41 @@
-## 家国梦计算器
+# 家国梦建筑摆放计算器
 
-在线使用
-[https://lintx.github.io/jgm-calculator/index.html](https://lintx.github.io/jgm-calculator/index.html)
+基于 [lintx/jgm-calculator](https://github.com/lintx/jgm-calculator) 的 `e68df73` 修改。沿用上游的建筑、政策、游记和城市任务数据，未校准后续游戏版本的数值。
 
-数据参考：
-[https://bbs.nga.cn/read.php?tid=19002990](https://bbs.nga.cn/read.php?tid=19002990)
+## 快速使用
 
-[https://bbs.nga.cn/read.php?tid=18675554](https://bbs.nga.cn/read.php?tid=18675554)
+- 首次使用和新增配置默认启用 34 栋建筑，每栋 5 星、2000 级。政策默认第 10 阶段，各项 5 级。打开后自动计算在线、离线和供货优先方案。
+- “建筑设置”支持一次设置全部建筑的星级和等级，也可单独修改。星级选“无”代表未解锁。勾选“已摆”可对照当前摆放，勾选“禁用”可排除不想参与推荐的建筑。
+- “一键满级”会覆盖当前配置的星级、等级及政策，包括未解锁建筑。保留已摆和禁用状态、任务与额外加成。需要保留旧数值时可先复制配置。
+- 游记、活动和家国之光的加成初始为 0%。在“城市任务”里选择任务后自动应用第一组加成。如果游戏内显示的加成不同，可以切换组合或自定义。
+- 计算结果中的“应用方案”会禁用其他建筑。“建筑设置”中的“全部启用”可恢复参与推荐。建筑禁用方案可单独保存多套。
+- “按目标秒收入费用最少”会逐个模拟升级，可能非常耗时，需要手动点击“开始计算”。可禁用部分建筑缩小搜索范围。
 
-[https://bbs.nga.cn/read.php?tid=18741305](https://bbs.nga.cn/read.php?tid=18741305)
+## 保存和迁移
 
-[https://bbs.nga.cn/read.php?tid=18776642](https://bbs.nga.cn/read.php?tid=18776642)
+修改会自动写入当前浏览器、当前网站的 localStorage。切换配置时保留当前修改。配置不会上传到服务器，不跨站点或设备同步。无痕浏览结束、清除站点数据或存储权限受限都可能影响保存。重要配置可用“导出”备份为 JSON。
 
-界面参考：
-[https://github.com/euyuil/JiaGuoMengCalculator](https://github.com/euyuil/JiaGuoMengCalculator)
+沿用原键名 `lintx-jgm-calculator-config`，兼容旧版单份存档和多配置存档。旧版省略的建筑仍按未解锁处理。新版也会保存零星建筑的等级。原网站与新网站地址不同时，先在[原版](https://lintx.github.io/jgm-calculator/index.html)导出，再在本页导入 JSON 文本或文件。导入会追加配置。原存档格式异常、其他页面已修改存档或写入失败时，页面会显示提示。
 
-<img src="./screenshot/screenshot.png" style="zoom:40%" />
-<img src="./screenshot/screenshot1.png" style="zoom:40%" />
+## 本地开发
 
+使用 Node.js 18 或更新版本。使用 npm 安装锁定的依赖。
 
-## 家国梦任务查询工具
-在线使用
-[https://lintx.github.io/jgm-calculator/quest.html](https://lintx.github.io/jgm-calculator/quest.html)
+```sh
+npm ci
+npm test
+npm run build
+npm start
+```
 
-数据参考：
-[https://bbs.nga.cn/read.php?tid=19002990](https://bbs.nga.cn/read.php?tid=19002990)
+打开命令行显示的本地地址。开发服务器监听 JS 和 CSS 改动，修改 HTML 后请重启。生产部署时把 `dist/` 中的内容放到同一个静态站点目录。计算在 Web Worker 中运行，需要通过 HTTP 或 HTTPS 访问。
 
-<img src="./screenshot/quest.png" style="zoom:40%" />
+## 实现和验证
+
+- `Config.js` 定义初始值、旧数据恢复和配置快照。`Profiles.js` 管理存档格式与本地读写。`StorageMixin.js` 只监听可保存内容，省去手动保存步骤。
+- `Ranking.js` 利用建筑加成在同一来源内相加的规则，预先计算组内收益及两组之间的加成，再遍历三类建筑的全部组合。`worker.js` 对入选方案套用原公式计算详细收益与升级路线。若未来加入必须同时出现三类建筑才生效的效果，需要重新审视这一分解。
+- `npm test` 检查新配置、旧存档、配置切换、异常存储、四种升级方式及全部 5,989,500 种摆法的默认回归结果。没有游记、活动、家国之光或任务加成时，满级在线优先方案的预期值为在线 42.1gg/秒、离线 12.2gg/秒、供货加成 90%。
+
+## 原项目参考资料
+
+[任务查询](https://lintx.github.io/jgm-calculator/quest.html) · [任务数据](https://bbs.nga.cn/read.php?tid=19002990) · [建筑数据](https://bbs.nga.cn/read.php?tid=18675554) · [政策数据](https://bbs.nga.cn/read.php?tid=18741305) · [其他数据](https://bbs.nga.cn/read.php?tid=18776642) · [原版界面参考](https://github.com/euyuil/JiaGuoMengCalculator)

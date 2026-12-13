@@ -1,0 +1,191 @@
+<b-modal id="profiles" title="配置管理" centered scrollable ok-only ok-title="完成">
+    <p class="description" :class="{warn:storageError}">{{storageError || '每份配置单独保存。更换设备或浏览器前，请先导出备份。'}}</p>
+    <label v-if="names.length>1" class="field">切换配置
+        <select :value="selected" @change="switchConfig(Number($event.target.value))">
+            <option v-for="(name,i) in names" :key="i" :value="i">{{name}}</option>
+        </select>
+    </label>
+    <label class="field">配置名称
+        <input type="text" v-model.trim="config.configName" maxlength="40" :placeholder="'配置 ' + (selected+1)">
+    </label>
+    <div class="actions">
+        <button class="outline" @click="saveConfig">立即保存</button>
+        <button class="outline" @click="addConfig(false)">新增满级配置</button>
+        <button class="outline" @click="addConfig(true)">复制当前配置</button>
+    </div>
+    <hr>
+    <div class="actions">
+        <button class="outline" @click="openBackup(false)">导出配置</button>
+        <button class="outline" @click="openBackup(true)">导入配置</button>
+        <button class="outline" v-if="damaged" @click="openBackup(false,true)">导出损坏的原文</button>
+    </div>
+    <div class="actions danger-zone" v-if="names.length || damaged">
+        <button v-if="names.length" class="link" @click="removeConfig(false)">删除当前配置</button>
+        <button class="link" @click="removeConfig(true)">清除全部配置</button>
+    </div>
+</b-modal>
+
+<b-modal id="backup" :title="importing ? '导入配置' : '导出配置'" centered>
+    <p class="description">{{importing ? '粘贴旧版或新版导出的 JSON。导入后会保留现有配置，并切换至导入的配置。' : '以下内容包含全部配置。可复制到其他浏览器导入，也可下载备份。'}}</p>
+    <label class="field" v-if="importing">选择 JSON 文件
+        <input type="file" accept=".json,application/json" @change="readBackup">
+    </label>
+    <textarea ref="backupText" v-model="backup" aria-label="配置 JSON" :readonly="!importing" rows="7" spellcheck="false" @focus="!importing && $event.target.select()"></textarea>
+    <div v-if="importError" class="warn" role="alert">{{importError}}</div>
+    <template v-slot:modal-footer>
+        <button class="outline" @click="$bvModal.hide('backup')">关闭</button>
+        <button class="primary" v-if="importing" @click="importConfig">合并导入</button>
+        <template v-else>
+            <button class="outline" @click="downloadBackup">下载 JSON</button>
+            <button class="primary" @click="copyBackup">复制内容</button>
+        </template>
+    </template>
+</b-modal>
+
+<b-modal id="buildings" title="建筑设置" size="lg" centered scrollable ok-only ok-title="完成">
+    <div class="bulk actions">
+        <label>星级
+            <select v-model.number="bulkStar" aria-label="批量星级">
+                <option v-for="s in MAX_STAR" :value="s">{{s}} 星</option>
+            </select>
+        </label>
+        <label>等级
+            <input type="number" min="1" :max="MAX_LEVEL" v-model.number="bulkLevel" aria-label="批量等级" @focus="$event.target.select()">
+        </label>
+        <button class="outline" @click="bulkApply">应用到全部</button>
+    </div>
+    <div class="line row-title">
+        <div class="segments">
+            <button v-for="(g,i) in buildings" :key="g.type" :aria-pressed="i===groupIndex" @click="groupIndex=i">{{g.type}}</button>
+        </div>
+        <button class="link" @click="enableAll">全部启用</button>
+    </div>
+    <table class="edit-table">
+        <thead><tr><th>建筑</th><th>星级</th><th>等级</th><th>已摆</th><th>禁用</th></tr></thead>
+        <tbody>
+        <tr v-for="b in buildings[groupIndex].list" :key="b.BuildingName">
+            <td :title="b.tooltip.replace(/&lt;br \/&gt;/g, ' ')"><i class="rarity" :data-rarity="b.rarity"></i>{{b.BuildingName}}</td>
+            <td>
+                <select v-model.number="b.star" :aria-label="b.BuildingName + '星级'" @change="!b.star && (b.use=false)">
+                    <option :value="0">无</option>
+                    <option v-for="n in MAX_STAR" :value="n">{{n}}</option>
+                </select>
+            </td>
+            <td><input type="number" min="1" :max="MAX_LEVEL" :aria-label="b.BuildingName + '等级'"
+                       v-model.number="b.level" @blur="b.level=getValidLevel(b.level)"
+                       @focus="$event.target.select()" @keydown="levelKeyDown($event,b)"></td>
+            <td><input type="checkbox" :checked="b.use" :disabled="!b.star" :aria-label="b.BuildingName + '已摆'" @click="useBuilding($event,buildings[groupIndex],b)"></td>
+            <td><input type="checkbox" v-model="b.disabled" :aria-label="b.BuildingName + '禁用'"></td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="description">星级选“无”表示未解锁。已摆建筑用于对照当前收益，每类最多 3 栋。禁用的建筑不参与推荐。</p>
+    <details>
+        <summary>建筑禁用方案（{{buildingProgram.programs.length}}）</summary>
+        <div class="field" v-if="buildingProgram.current>=0">
+            <label>方案名称<input type="text" maxlength="40" v-model="buildingProgram.programs[buildingProgram.current].title" :placeholder="'方案 ' + (buildingProgram.current+1)"></label>
+            <label v-if="buildingProgram.programs.length>1">切换方案
+                <select v-model.number="buildingProgram.current" @change="loadLineup">
+                    <option v-for="(p,i) in buildingProgram.programs" :key="i" :value="i">{{p.title || '方案 ' + (i+1)}}</option>
+                </select>
+            </label>
+        </div>
+        <div class="actions">
+            <button class="outline" @click="saveLineup(false)">保存方案</button>
+            <template v-if="buildingProgram.current>=0">
+                <button class="outline" @click="saveLineup(true)">另存方案</button>
+                <button class="outline" @click="loadLineup">应用禁用状态</button>
+                <button class="link warn" @click="removeLineup(false)">删除</button>
+                <button class="link warn" @click="removeLineup(true)">清除</button>
+            </template>
+        </div>
+    </details>
+</b-modal>
+
+<b-modal id="policy" title="政策等级" centered scrollable ok-only ok-title="完成">
+    <p class="description">已完成的阶段按满级计算。切换阶段后，该阶段各项默认 5 级，可再单独调整。</p>
+    <label class="form-row-line">当前政策阶段
+        <select v-model.number="policy.step" @change="switchPolicyStep">
+            <option v-for="n in LAST_STEP" :value="n">第 {{n}} 阶段</option>
+        </select>
+    </label>
+    <label class="form-row-line" v-for="p in policy.levels" :key="p.title">{{p.title}}
+        <select v-model.number="p.level">
+            <option v-for="n in (MAX_POLICY_LEVEL+1)" :value="n-1">{{n-1}} 级</option>
+        </select>
+    </label>
+    <hr>
+    <h3>政策总加成</h3>
+    <div class="totals"><span v-for="t in policyTotals" :key="t.range">{{t.range}} <b>+{{t.value}}%</b></span></div>
+</b-modal>
+
+<b-modal id="extras" title="额外加成" centered scrollable ok-only ok-title="完成">
+    <p class="description">根据游戏内显示的百分比填写，留空按 0% 计算。游记加成可在“中国游记”右上角查看。</p>
+    <label class="form-row-line">家国之光
+        <span class="percent"><input type="number" v-model.number="config.shineChinaBuff" @focus="$event.target.select()">%</span>
+    </label>
+    <table class="edit-table bonus-table">
+        <thead><tr><th>加成范围</th><th>游记加成</th><th>活动加成</th></tr></thead>
+        <tbody>
+        <tr v-for="(r,i) in ranges" :key="r">
+            <td>{{r}}</td>
+            <td v-for="source in buffs" :key="source.type">
+                <span class="percent"><input type="number" v-model.number="source.list[i].buff" :aria-label="source.type + r" @focus="$event.target.select()">%</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</b-modal>
+
+<b-modal id="custom-quest" title="自定义任务加成" centered ok-only ok-title="完成" @hidden="resetView">
+    <p class="description">最多添加 3 项，可选择建筑类型或具体建筑。</p>
+    <div class="form-row-line" v-for="(t,i) in config.questTargetBuff" :key="i">
+        <select v-model="t.building" :aria-label="'加成目标 ' + (i+1)" @change="!t.building && (t.buff=0)">
+            <option value="">无</option>
+            <optgroup label="通用">
+                <option v-for="r in ranges" :value="r">{{r}}</option>
+            </optgroup>
+            <optgroup v-for="g in buildings" :label="g.type">
+                <option v-for="b in g.list" :value="b.BuildingName">{{b.BuildingName}}</option>
+            </optgroup>
+        </select>
+        <span class="percent"><input type="number" v-model.number="t.buff" @focus="$event.target.select()" :aria-label="'加成比例 ' + (i+1)">%</span>
+    </div>
+</b-modal>
+
+<b-modal id="options" title="计算选项" centered scrollable ok-only ok-title="完成">
+    <label class="check-line"><input type="checkbox" v-model="config.supplyStep50">每 50% 供货加成视为同一档</label>
+    <p class="description">开启后，供货优先策略会将 50% 至 99% 等区间内的供货加成视为相同。</p>
+    <label class="check-line"><input type="checkbox" v-model="config.allBuildingLevel1">全部建筑按统一等级计算</label>
+    <label class="field" v-if="config.allBuildingLevel1">统一等级（不改动单栋等级）
+        <input type="number" min="1" :max="MAX_LEVEL" v-model.number="config.allBuildingLevel" @blur="config.allBuildingLevel=getValidLevel(config.allBuildingLevel)">
+    </label>
+    <hr>
+    <label class="field">升级推荐方式
+        <select v-model.number="config.upgradeRecommend.mode">
+            <option v-for="(m,i) in modes" :key="i" :value="i+1">{{m}}</option>
+        </select>
+    </label>
+    <label class="field">{{config.upgradeRecommend.mode===1 ? '总升级次数' : config.upgradeRecommend.mode===2 ? '剩余金币' : '目标秒收入'}}
+        <input type="text" v-model.trim="config.upgradeRecommend.value" @focus="$event.target.select()">
+    </label>
+    <p class="description">金币和秒收入支持游戏单位，例如 100ff。满级建筑不再参与升级。</p>
+    <p v-if="config.upgradeRecommend.mode===4" class="warn">该选项需逐一模拟升级，可能耗时较长。关闭设置后点击“开始计算”。</p>
+</b-modal>
+
+<b-modal id="route" title="推荐升级路线" centered scrollable ok-only ok-title="完成">
+    <table class="edit-table" v-if="result">
+        <thead><tr><th>建筑</th><th>目标等级</th><th>花费</th><th>用时</th></tr></thead>
+        <tbody><tr v-for="(r,i) in result.route" :key="i">
+            <td>{{r.building.BuildingName}}</td><td>{{r.toLevel}}</td><td>{{r.needMoney}}</td><td>{{r.needTime}}</td>
+        </tr></tbody>
+    </table>
+</b-modal>
+<b-modal id="sync" title="同步推荐等级" centered scrollable ok-title="确认同步" cancel-title="取消" @ok="syncProgramLevel">
+    <p class="description">所选建筑的等级将同步到当前配置。</p>
+    <div v-for="r in syncLevels" :key="r.building.BuildingName" class="form-row-line">
+        <label class="check-line"><input type="checkbox" v-model="r.checked">{{r.building.BuildingName}}</label>
+        <input type="number" min="1" :max="MAX_LEVEL" v-model.number="r.level" :aria-label="r.building.BuildingName + '目标等级'">
+    </div>
+    <label class="check-line" v-if="config.upgradeRecommend.mode===2"><input type="checkbox" v-model="clearMoney">清空剩余金币</label>
+</b-modal>

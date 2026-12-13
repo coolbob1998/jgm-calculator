@@ -121,6 +121,13 @@ let policys = [
     ]),
 ];
 
+export const LAST_STEP = policys[policys.length - 1].step;
+export const MAX_POLICY_LEVEL = 5;
+
+export function policyLevels(step) {
+    return getPolicy(step).policys.map(p => ({ title: p.title, level: MAX_POLICY_LEVEL }));
+}
+
 function getPolicy(step){
     let policy = policys[0];
     policys.forEach((policyStep)=>{
